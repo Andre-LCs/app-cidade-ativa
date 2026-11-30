@@ -1,46 +1,54 @@
 # Cidade Ativa — Back-end
 
-API responsável pela comunicação entre o aplicativo mobile e o banco de dados do projeto **Cidade Ativa**.
+API REST responsável pela comunicação entre o aplicativo mobile e o banco de dados do projeto **Cidade Ativa**.
 
-O back-end utiliza **Node.js** e **Express** e é responsável pelas regras do sistema, autenticação dos usuários, gerenciamento dos dados e comunicação com o PostgreSQL.
+O back-end utiliza **Node.js** e **Express** e é responsável pelas regras do sistema: autenticação, ocorrências urbanas, validação colaborativa, detecção de duplicidades, recuperação de senha e exclusão de conta.
+
+A API está publicada no **Render** (plano gratuito, empacotada em Docker). Depois de um período sem uso, a primeira requisição pode levar cerca de 50 segundos para responder.
 
 ## Tecnologias
 
 * Node.js
 * Express
-* PostgreSQL
-* `pg`
+* PostgreSQL com PostGIS (`pg`)
 * dotenv
 * CORS
 * bcrypt
 * jsonwebtoken
-* Docker
-* Docker Compose
+* Docker e Docker Compose
 
 ## Banco de dados
 
-O projeto utiliza PostgreSQL hospedado no **Neon**.
+O projeto utiliza PostgreSQL hospedado no **Neon**, com a extensão **PostGIS** para consultas geográficas (por exemplo, achar ocorrências num raio de 50 m).
 
 Não é necessário configurar um PostgreSQL local para executar o back-end.
 
-A estrutura do banco está registrada em:
+A estrutura do banco fica em `backend/db/`:
 
 ```text
-backend/db/schema.sql
+schema.sql                              estrutura base (usuários)
+migration_ocorrencias.sql               categorias e ocorrências (PostGIS)
+migration_categorias_territorio.sql     novas categorias
+migration_confirmacoes.sql              confirmações e votos das ocorrências
+migration_cancelada.sql                 cancelamento de ocorrências
+migration_redefinicao_senha.sql         códigos de recuperação de senha
+migration_exclusao_conta.sql            exclusão (anonimização) de conta
+pool.js                                 conexão com o banco
 ```
 
-A tabela `usuarios` possui atualmente os seguintes campos:
+Tabelas principais: `usuarios`, `categorias` e `ocorrencias`, além das tabelas de confirmações e de códigos de recuperação.
 
-```text
-id
-nome
-email
-senha_hash
-criado_em
-atualizado_em
-```
+Uma ocorrência passa pelos status `ABERTA`, `EM_VALIDACAO`, `VALIDADA`, `ENVIADA_PREFEITURA`, `EM_ATENDIMENTO`, `RESOLVIDA`, `EXPIRADA` e `DUPLICADA`. As categorias podem ter tempo de expiração.
 
-Alterações na estrutura do banco devem ser registradas no `schema.sql` e aplicadas ao banco do projeto quando necessário.
+Alterações na estrutura do banco devem ser registradas em um novo arquivo `migration_*.sql` e aplicadas ao banco do projeto quando necessário.
+
+## Regras de negócio
+
+* 3 confirmações de outros usuários validam a ocorrência (o autor não pode confirmar a própria);
+* 2 votos de "resolvido" encerram a ocorrência;
+* ao registrar, o sistema avisa quando já existe ocorrência semelhante a menos de 50 m;
+* categorias temporárias, como veículo em local proibido, expiram após 4 horas;
+* o autor pode cancelar a própria ocorrência.
 
 ## Como configurar o projeto
 
@@ -53,29 +61,28 @@ cd app-cidade-ativa/backend
 
 ### 2. Configurar o `.env`
 
-Cada integrante deve criar seu próprio arquivo:
-
-```text
-backend/.env
-```
-
-O arquivo `.env` **não deve ser enviado para o GitHub**.
+Cada integrante deve criar seu próprio arquivo `backend/.env`. Ele **não deve ser enviado para o GitHub**.
 
 Utilize o `.env.example` como referência:
 
 ```env
-DATABASE_URL=
 PORT=3000
 JWT_SECRET=
+DATABASE_HOST=
+DATABASE_PORT=5432
+DATABASE_NAME=
+DATABASE_USER=
+DATABASE_PASSWORD=
+# e-mail (relay no Google Apps Script)
+EMAIL_WEBHOOK_URL=
+EMAIL_WEBHOOK_SEGREDO=
 ```
 
-A `DATABASE_URL` contém os dados de acesso ao PostgreSQL do projeto.
-
-O `JWT_SECRET` é utilizado para gerar e validar os tokens JWT.
+* `DATABASE_*`: dados de acesso ao PostgreSQL do projeto (Neon);
+* `JWT_SECRET`: usado para gerar e validar os tokens JWT;
+* `EMAIL_WEBHOOK_URL` e `EMAIL_WEBHOOK_SEGREDO`: relay de e-mail usado na recuperação de senha (veja abaixo).
 
 ### 3. Instalar as dependências
-
-Caso o projeto seja executado diretamente pelo Node.js:
 
 ```bash
 npm install
@@ -83,57 +90,22 @@ npm install
 
 ## Executando com Docker
 
-O back-end possui configuração para execução utilizando **Docker** e **Docker Compose**.
+O back-end possui configuração para **Docker** e **Docker Compose**, que padroniza o ambiente do servidor Node.js.
 
-O Docker é utilizado para padronizar o ambiente de execução do servidor Node.js.
-
-O PostgreSQL **não é executado dentro do Docker**. O container do back-end continua se conectando ao PostgreSQL hospedado no Neon.
-
-Para iniciar o back-end:
+O PostgreSQL **não roda dentro do Docker**: o container continua se conectando ao banco no Neon.
 
 ```bash
 docker compose up --build
 ```
 
-O servidor será iniciado na porta `3000`.
-
-Depois que a imagem já tiver sido construída, não é necessário utilizar `--build` novamente, a menos que ocorram alterações no `Dockerfile` ou nas dependências:
+O servidor sobe na porta `3000`. Depois que a imagem já foi construída, `--build` só é necessário se o `Dockerfile` ou as dependências mudarem:
 
 ```bash
 docker compose up
-```
-
-Para parar o container:
-
-```bash
 docker compose down
 ```
 
-## Verificando o funcionamento
-
-Com o back-end em execução, acesse:
-
-```text
-http://localhost:3000/health
-```
-
-Ou utilize:
-
-```bash
-curl http://localhost:3000/health
-```
-
-Resultado esperado:
-
-```json
-{
-  "status": "ok"
-}
-```
-
 ## Executando sem Docker
-
-Também é possível executar o back-end diretamente pelo Node.js.
 
 Na pasta `backend`:
 
@@ -148,124 +120,58 @@ Resultado esperado:
 Servidor rodando na porta 3000
 ```
 
-## Autenticação
+## Verificando o funcionamento
 
-O projeto utiliza **JWT (JSON Web Token)** para autenticação.
-
-O arquivo:
-
-```text
-backend/auth.js
+```bash
+curl http://localhost:3000/health
 ```
 
-contém o middleware responsável por verificar os tokens enviados nas rotas protegidas.
+Resultado esperado:
 
-As rotas autenticadas utilizam o header:
+```json
+{
+  "status": "ok"
+}
+```
+
+## Autenticação
+
+O projeto utiliza **JWT**. O middleware de `backend/auth.js` verifica os tokens enviados nas rotas protegidas, no header:
 
 ```text
 Authorization: Bearer <token>
 ```
 
-O token identifica o usuário autenticado e permite que o back-end saiba qual usuário está realizando a operação.
+Ao redefinir a senha ou excluir a conta, os tokens emitidos antes deixam de valer em todos os aparelhos.
 
 ## API
 
-O contrato oficial da API está documentado no arquivo:
+O contrato oficial da API está em `API.md` (métodos, rotas, dados, autenticação, respostas e erros). Grupos de rotas:
 
 ```text
-API.md
+POST   /cadastro
+POST   /login
+GET    /usuario/me
+PUT    /usuario/me
+DELETE /usuario/me            exclusão de conta (anonimização)
+POST   /recuperar-senha       envia o código por e-mail
+POST   /redefinir-senha       troca a senha com o código
+GET    /categorias
+POST   /ocorrencias
+GET    /ocorrencias
+GET    /ocorrencias/publicas  mapa público
+GET    /ocorrencias/proximas  checagem de duplicidade
+GET    /ocorrencias/versao    identificador de mudança
+POST   /ocorrencias/:id/confirmacoes
+DELETE /ocorrencias/:id       cancelamento
+GET    /health
 ```
 
-Esse arquivo define:
+## Recuperação de senha e e-mail
 
-* métodos HTTP;
-* endereços das rotas;
-* dados recebidos;
-* autenticação;
-* formatos das respostas;
-* códigos HTTP;
-* possíveis erros.
+A recuperação é feita em duas etapas, com um código de 6 dígitos válido por 15 minutos. A resposta é sempre a mesma exista ou não o e-mail (para não revelar quem tem conta), um novo código só pode ser pedido após 60 segundos e o código é bloqueado após 5 tentativas erradas.
 
-As quatro rotas da primeira entrega já estão implementadas:
-
-```text
-POST /cadastro
-POST /login
-GET /usuario/me
-PUT /usuario/me
-```
-
-## Primeira entrega
-
-O fluxo implementado no back-end é:
-
-```text
-Cadastro
-   ↓
-Login
-   ↓
-Autenticação JWT
-   ↓
-Consulta do perfil
-   ↓
-Edição do perfil
-   ↓
-Dados atualizados no PostgreSQL
-```
-
-### Cadastro
-
-**POST `/cadastro`**
-
-Responsável por criar um novo usuário.
-
-O back-end:
-
-* recebe nome, e-mail e senha;
-* valida os dados;
-* verifica se o e-mail já está cadastrado;
-* utiliza `bcrypt` para gerar o `senha_hash`;
-* armazena o usuário no PostgreSQL;
-* retorna os dados permitidos pelo contrato da API.
-
-A senha nunca é armazenada em texto puro e nunca é retornada pela API.
-
-### Login
-
-**POST `/login`**
-
-Responsável por autenticar o usuário.
-
-O back-end:
-
-* recebe e-mail e senha;
-* procura o usuário no PostgreSQL;
-* compara a senha recebida com o `senha_hash` utilizando `bcrypt`;
-* gera um JWT utilizando `jsonwebtoken`;
-* retorna o token e os dados básicos do usuário.
-
-### Consulta do usuário
-
-**GET `/usuario/me`**
-
-Rota protegida pelo JWT.
-
-O back-end:
-
-* verifica o token;
-* identifica o usuário autenticado;
-* busca os dados no PostgreSQL;
-* retorna os dados do usuário.
-
-### Atualização do usuário
-
-**PUT `/usuario/me`**
-
-Rota protegida pelo JWT.
-
-Permite atualizar os dados permitidos do usuário, como nome e e-mail.
-
-O back-end identifica o usuário através do JWT e atualiza o registro correspondente no PostgreSQL.
+O plano gratuito do Render bloqueia SMTP, então o envio usa HTTPS por meio de um relay em **Google Apps Script**, que envia pelo Gmail do grupo. O código do relay está em `docs/apps-script-email.gs` e a integração em `backend/email.js`.
 
 ## Estrutura atual
 
@@ -273,14 +179,19 @@ O back-end identifica o usuário através do JWT e atualiza o registro correspon
 backend/
 ├── db/
 │   ├── pool.js
-│   └── schema.sql
+│   ├── schema.sql
+│   └── migration_*.sql
 ├── routes/
 │   ├── cadastro.js
 │   ├── login.js
-│   └── usuario.js
+│   ├── usuario.js
+│   ├── categorias.js
+│   ├── ocorrencias.js
+│   └── recuperacao.js
 ├── .dockerignore
 ├── .env.example
 ├── auth.js
+├── email.js
 ├── Dockerfile
 ├── docker-compose.yml
 ├── index.js
@@ -291,9 +202,7 @@ backend/
 
 ## Organização do desenvolvimento
 
-Cada integrante deve trabalhar em uma branch própria.
-
-Para iniciar uma nova tarefa:
+Cada integrante trabalha em uma branch própria:
 
 ```bash
 git checkout main
@@ -311,17 +220,15 @@ git push -u origin feature/nome-da-tarefa
 
 Depois, abrir um **Pull Request** para `main`.
 
-Antes de iniciar uma nova tarefa, atualizar a branch com a versão mais recente da `main`.
-
 ## Segurança
 
-Informações sensíveis não devem ser commitadas no repositório.
-
-O arquivo `.env` é ignorado pelo Git e pelo Docker através do `.gitignore` e `.dockerignore`.
+Informações sensíveis não devem ser commitadas. O `.env` é ignorado pelo Git e pelo Docker (`.gitignore` e `.dockerignore`).
 
 Nunca colocar no código-fonte:
 
-* senha do banco;
-* `DATABASE_URL`;
+* senha ou dados de acesso do banco;
 * `JWT_SECRET`;
+* `EMAIL_WEBHOOK_URL` e `EMAIL_WEBHOOK_SEGREDO`;
 * outras credenciais ou tokens.
+
+As senhas são armazenadas apenas como hash (bcrypt) e nunca retornadas pela API.

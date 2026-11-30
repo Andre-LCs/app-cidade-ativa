@@ -1,10 +1,10 @@
 # Cidade Ativa
 
-Aplicativo de denúncia e mapeamento de problemas urbanos, como buracos, iluminação, lixo, mato alto, entre outros.
+Aplicativo mobile de denúncia e mapeamento colaborativo de problemas urbanos, como buracos, iluminação deficiente, lixo, mato alto e veículos em local proibido.
 
-A ideia é permitir que qualquer pessoa registre problemas da cidade por meio de uma foto e da localização do ocorrido.
+Qualquer pessoa registra um problema da cidade por meio de uma foto e da localização do ocorrido. Os registros aparecem em um mapa, e outros usuários podem confirmar a ocorrência ou marcá-la como resolvida, dando aos órgãos públicos uma visão mais clara e pré-validada dos problemas de cada região.
 
-Esses registros poderão aparecer em um mapa, criando uma visão mais clara dos problemas urbanos e permitindo que outros usuários acompanhem e apoiem as ocorrências.
+Projeto integrador da disciplina de Programação Mobile (Uniceplac), grupo G8, apresentado em 24/11/2026.
 
 ## Integrantes
 
@@ -19,57 +19,47 @@ Esses registros poderão aparecer em um mapa, criando uma visão mais clara dos 
 * Tuliane Lima Carneiro
 * Luiz Fillpy Rodrigues Ferreira
 
-## Ideia do projeto
+## Contexto e problema
 
-O usuário poderá registrar um problema urbano informando uma foto e a localização do ocorrido.
+Buracos, desníveis e falta de iluminação adequada são problemas frequentes nas cidades brasileiras, como aponta o Censo Demográfico 2022 do IBGE. Manter essa infraestrutura custa caro: o Governo do Distrito Federal aplicou mais de R$ 1,7 bilhão na recuperação de vias desde 2019, e o programa estadual de infraestrutura urbana de Goiás já ultrapassou R$ 513,8 milhões desde 2021, incluindo obras no Entorno do DF.
 
-As ocorrências poderão ser exibidas em um mapa público para que outros usuários consigam visualizar os problemas existentes em determinada região.
+O Cidade Ativa propõe que a própria população registre e valide esses problemas, organizando as demandas antes de chegarem ao poder público.
 
-Também está prevista a possibilidade de acompanhar o andamento das ocorrências por meio de diferentes status, como:
+## Funcionalidades
 
-* Enviado;
-* Em análise;
-* Resolvido.
+* Cadastro, login e edição de perfil;
+* Recuperação de senha por e-mail, com código de 6 dígitos válido por 15 minutos;
+* Exclusão de conta, com anonimização dos dados pessoais;
+* Registro de ocorrências com foto, localização do celular e categoria (buraco na via, iluminação pública, lixo/entulho e outras);
+* Visualização das ocorrências em um mapa público, com agrupamento de marcadores;
+* Tela "Minhas ocorrências", com a possibilidade de cancelar um registro próprio;
+* Tema claro e escuro;
+* Validação coletiva: 3 confirmações de usuários validam a ocorrência;
+* Encerramento colaborativo: 2 votos de "resolvido" encerram a ocorrência;
+* Aviso de possível ocorrência duplicada para registros a menos de 50 m;
+* Ocorrências do tipo veículo expiram após 4 horas, por serem temporárias;
+* Armazenamento externo das imagens, enviadas pelo aplicativo direto para o Cloudinary.
 
-Outros usuários poderão apoiar ou interagir com as ocorrências, aumentando sua visibilidade.
+## Testar o aplicativo (Android)
 
-## Funcionalidades previstas
+A versão de teste é distribuída pelo Firebase App Distribution (versão 1.4.0, grupo `testadores-g8`). Para instalar:
 
-* Cadastro e login de usuários;
-* Edição de perfil;
-* Registro de problemas urbanos;
-* Utilização da localização do celular;
-* Registro de fotos das ocorrências;
-* Visualização das ocorrências em um mapa;
-* Acompanhamento do status das ocorrências;
-* Apoio ou validação de ocorrências registradas por outros usuários;
-* Identificação de possíveis ocorrências duplicadas;
-* Armazenamento externo de imagens.
+1. Abra o link de convite no celular Android: https://appdistribution.firebase.dev/i/42b6299c6c967387
+2. Entre com sua conta Google e aceite o convite.
+3. Baixe e instale o APK pela página do Firebase. Quem for adicionado ao grupo também recebe o APK da versão mais recente por e-mail.
 
-## Possibilidades futuras
-
-Além das funcionalidades iniciais, algumas ideias estão sendo avaliadas para versões futuras do projeto:
-
-* Diferenciação entre problemas permanentes e temporários;
-* Sistema de prioridade baseado em confirmações, gravidade e tempo sem solução;
-* Histórico das alterações das ocorrências;
-* Usuários da população e usuários de prefeituras;
-* Gamificação por meio de pontos ou XP;
-* Autenticação por meio do gov.br;
-* Painel para acompanhamento de ocorrências por órgãos públicos.
+Observação: a API roda em plano gratuito no Render e pode levar cerca de 50 segundos para responder à primeira requisição depois de um período sem uso.
 
 ## Arquitetura
 
-A arquitetura do projeto é composta por uma aplicação mobile, uma API de back-end e um banco de dados PostgreSQL.
+A arquitetura segue o modelo em três camadas: aplicação mobile, API REST e banco de dados relacional com suporte geoespacial.
 
 ```text
-Aplicativo Mobile
-       ↓
-   API REST
-       ↓
- PostgreSQL
-       ↓
-     Neon
+Aplicativo Mobile (Expo / React Native) ──→ Cloudinary (upload das fotos)
+              ↓
+      API REST (Docker, Render) ──→ Google Apps Script (envio de e-mail)
+              ↓
+   PostgreSQL + PostGIS (Neon)
 ```
 
 ### Front-end
@@ -77,23 +67,12 @@ Aplicativo Mobile
 Aplicação mobile desenvolvida com:
 
 * React Native;
-* Expo;
-* Expo Router;
+* Expo (SDK 57) e Expo Router;
 * TypeScript;
-* Expo Secure Store.
+* Expo Secure Store, Expo Location e Expo Image Picker;
+* react-native-webview, com Leaflet e OpenStreetMap para o mapa (sem chave de API).
 
-O front-end é responsável pelas telas, navegação, interação com o usuário e comunicação com a API.
-
-Entre as funcionalidades previstas estão:
-
-* Cadastro;
-* Login;
-* Edição de perfil;
-* Mapa;
-* Registro de ocorrências;
-* Câmera;
-* Localização;
-* Visualização e acompanhamento das ocorrências.
+Telas: login, cadastro, recuperação de senha, mapa, nova ocorrência, minhas ocorrências e perfil. O front-end é responsável pela navegação, câmera, localização, mapa, envio das fotos ao Cloudinary e comunicação com a API. O APK Android é gerado com o EAS Build.
 
 As instruções específicas do front-end estão em:
 
@@ -103,7 +82,7 @@ frontend/README.md
 
 ### Back-end
 
-API REST responsável pelas regras do sistema e pela comunicação entre o aplicativo e o banco de dados.
+API REST responsável pelas regras do sistema e pela comunicação entre o aplicativo, o banco de dados e o armazenamento de imagens.
 
 Tecnologias utilizadas:
 
@@ -116,17 +95,17 @@ Tecnologias utilizadas:
 * jsonwebtoken;
 * Docker.
 
-O back-end é responsável por funcionalidades como:
+O back-end é responsável por:
 
-* Cadastro de usuários;
-* Login e autenticação com JWT;
-* Consulta do usuário autenticado;
-* Edição de usuários;
+* Cadastro, login e autenticação com JWT;
+* Consulta e edição do usuário autenticado;
 * Registro e gerenciamento de ocorrências;
-* Validação de dados;
-* Regras relacionadas às ocorrências.
+* Regras de validação, confirmação e encerramento das ocorrências;
+* Detecção de duplicidade por proximidade geográfica;
+* Recuperação de senha e exclusão de conta;
+* Envio de e-mails, por HTTPS, por meio de um relay em Google Apps Script que usa o Gmail do grupo (o plano gratuito do Render bloqueia SMTP). O código está em `docs/apps-script-email.gs`.
 
-O backend pode ser executado diretamente com Node.js ou utilizando Docker Compose.
+A API está publicada no Render, empacotada em Docker. Também pode ser executada localmente com Node.js ou Docker Compose.
 
 As instruções específicas estão em:
 
@@ -136,198 +115,97 @@ backend/README.md
 
 ### Banco de dados
 
-O projeto utiliza PostgreSQL hospedado no Neon.
+O projeto utiliza PostgreSQL hospedado no Neon, com a extensão PostGIS para consultas geoespaciais, como verificar se já existe um registro de problema dentro de determinado raio.
 
-A estrutura inicial possui a tabela `usuarios`, contendo:
+As tabelas principais são `usuarios`, `categorias` e `ocorrencias`, além das tabelas de confirmações e de códigos de recuperação de senha. Uma ocorrência passa pelos status ABERTA, EM_VALIDACAO, VALIDADA, ENVIADA_PREFEITURA, EM_ATENDIMENTO, RESOLVIDA, EXPIRADA e DUPLICADA. As categorias podem ter tempo de expiração.
 
-* `id`: identificador do usuário;
-* `nome`: nome do usuário;
-* `email`: endereço de e-mail;
-* `senha_hash`: senha armazenada de forma protegida;
-* `criado_em`: data e hora de criação do cadastro;
-* `atualizado_em`: data e hora da última atualização.
+O esquema base está em `backend/db/schema.sql`, e as evoluções do banco ficam em `backend/db/migration_*.sql`.
 
-O esquema está disponível em:
+## Segurança
 
-```text
-backend/db/schema.sql
-```
-
-A estrutura planejada para o sistema de ocorrências inclui:
-
-```text
-usuarios
-categorias
-ocorrencias
-imagens
-validacoes_ocorrencia
-historico_ocorrencia
-```
-
-Funcionalidades relacionadas a dados geográficos e outras tecnologias de banco ainda serão definidas conforme as necessidades do projeto.
-
-Uma das possibilidades é utilizar PostgreSQL com PostGIS para trabalhar com dados geográficos.
-
-Isso poderá facilitar consultas como verificar se existe algum registro de um problema dentro de determinado raio, auxiliando também na identificação de possíveis ocorrências duplicadas.
+* Senhas armazenadas apenas como hash, com bcrypt;
+* Sessão mantida com JWT, exigido nas rotas protegidas;
+* Token guardado no aparelho com Expo Secure Store;
+* Ao redefinir a senha ou excluir a conta, os tokens antigos deixam de valer em todos os aparelhos;
+* A recuperação de senha responde igual exista ou não o e-mail, para não revelar quem tem conta, e bloqueia o código após 5 tentativas erradas;
+* Dados sensíveis e chaves de serviços mantidos em variáveis de ambiente (dotenv), fora do repositório.
 
 ## API
 
-O contrato das principais rotas da aplicação está documentado em:
+O contrato das rotas da aplicação está documentado em:
 
 ```text
 API.md
 ```
 
-Antes de implementar ou consumir uma rota, consulte esse arquivo para verificar:
+Antes de implementar ou consumir uma rota, consulte esse arquivo para verificar método HTTP, endereço, dados enviados, autenticação necessária, formato da resposta e possíveis erros. O front-end e o back-end seguem o mesmo contrato.
 
-* método HTTP;
-* endereço da rota;
-* dados enviados;
-* autenticação necessária;
-* formato da resposta;
-* possíveis erros.
+## Serviços externos
 
-A ideia é manter o front-end e o back-end seguindo o mesmo contrato.
+* Neon: banco PostgreSQL;
+* Render: hospedagem da API;
+* Cloudinary: armazenamento das imagens (upload direto do aplicativo);
+* Google Apps Script: relay de e-mail para a recuperação de senha;
+* OpenStreetMap e Leaflet: mapa do aplicativo;
+* EAS Build (Expo): geração do APK;
+* Firebase App Distribution: distribuição da versão de teste.
 
-Atualmente, o contrato inclui as rotas:
+## Metodologia e processo
 
-```text
-POST /cadastro
-POST /login
-GET /usuario/me
-PUT /usuario/me
-```
+O desenvolvimento foi incremental. A primeira entrega foi o fluxo de autenticação (cadastro, login e edição de perfil), seguida pelo registro de ocorrências, mapa, validação coletiva, detecção de duplicidades e, por fim, publicação em nuvem e distribuição a testadores.
 
-## Mapas e serviços externos
+* Prototipação das telas no Figma antes da implementação;
+* Modelo de Negócio Canvas, com cidadãos (B2C) e órgãos públicos (B2G) como segmentos de cliente;
+* Análise de sistemas similares, como Resolve Aí Prefeitura e Better City;
+* Análise de Pontos de Função (IFPUG) para estimar o tamanho funcional;
+* Trello para organização das tarefas;
+* Git e GitHub, com revisão do código por Pull Requests.
 
-A solução de mapas e os demais serviços externos ainda estão em avaliação.
+## Parceria institucional
 
-Entre as possibilidades estão:
+Foi formalizada uma carta de aceite com a Associação de Moradores do Município de Valparaíso-GO, documentando o interesse institucional na proposta e servindo como validação externa do projeto junto à comunidade.
 
-* Google Maps API;
-* Leaflet + OpenStreetMap;
-* S3 ou serviço equivalente para armazenamento externo de imagens;
-* Firebase para notificações;
-* gov.br para autenticação dos usuários.
+## Testes
 
-Essas tecnologias serão definidas conforme a implementação das funcionalidades correspondentes.
+A pasta `tests/` reúne a documentação de testes do projeto: o plano de testes, os casos de teste com resultados esperados e o roteiro de execução (`roteiro-de-testes.md`). Os testes manuais foram feitos em aparelho físico Android.
 
-## Primeira entrega
+## Resultados
 
-A primeira entrega tem como objetivo colocar o fluxo básico de usuários para funcionar:
+* Aplicativo funcional nas três camadas, em execução em nuvem;
+* Testes em aparelho físico Android, com GPS real e envio de fotos, inclusive com VPN ativa;
+* Primeira rodada de testes com usuários reais pelo Firebase App Distribution: 15 testadores convidados, 4 convites aceitos e 1 download concluído;
+* Apresentação final realizada em 24/11/2026, com vídeos de demonstração do app e do ambiente de produção e demonstração ao vivo.
 
-```text
-Cadastro
-   ↓
-Login
-   ↓
-Autenticação
-   ↓
-Editar perfil
-   ↓
-Conferir se os dados foram salvos no banco
-```
+## Demonstração ao vivo
 
-### Back-end
+Para demonstrar o aplicativo em um celular Android real espelhado no computador, usamos o [scrcpy](https://github.com/Genymobile/scrcpy):
 
-As rotas da primeira entrega já foram implementadas:
+1. Ative a depuração USB no celular (Opções do desenvolvedor) e conecte-o por cabo.
+2. No computador, execute:
 
 ```text
-POST /cadastro
-POST /login
-GET /usuario/me
-PUT /usuario/me
+scrcpy -d --stay-awake --fullscreen --window-title "Cidade Ativa"
 ```
 
-O back-end utiliza bcrypt para armazenamento seguro das senhas e JWT para autenticação das rotas protegidas.
-
-As rotas foram testadas utilizando o PostgreSQL hospedado no Neon.
-
-O backend também possui configuração para execução através do Docker Compose.
-
-### Front-end
-
-A tela de login já foi implementada e integrada ao back-end.
-
-O fluxo atual inclui:
-
-```text
-Tela de Login
-      ↓
-Validação dos campos
-      ↓
-POST /login
-      ↓
-JWT recebido
-      ↓
-Token armazenado com Secure Store
-```
-
-A tela também possui tratamento de erros e indicador de carregamento durante a autenticação.
-
-As telas de cadastro e edição de perfil continuam em desenvolvimento.
-
-### Banco de dados
-
-O banco PostgreSQL já está configurado no Neon.
-
-A tabela `usuarios` possui os campos necessários para o fluxo atual de autenticação e edição de perfil.
-
-As operações realizadas pela API foram testadas diretamente contra o banco.
-
-## Estado atual
-
-O projeto já possui a estrutura inicial do front-end, back-end e banco de dados.
-
-### Back-end
-
-O back-end já possui:
-
-* API REST com Express;
-* conexão com PostgreSQL;
-* cadastro de usuários;
-* autenticação com JWT;
-* login;
-* consulta do usuário autenticado;
-* atualização de dados do usuário;
-* armazenamento de senhas utilizando bcrypt;
-* middleware de autenticação;
-* Dockerfile;
-* Docker Compose;
-* `.dockerignore`;
-* conexão com o banco PostgreSQL hospedado no Neon.
-
-### Front-end
-
-O front-end já possui:
-
-* estrutura com Expo e React Native;
-* Expo Router;
-* TypeScript;
-* tela de login;
-* validação dos campos de login;
-* integração com `POST /login`;
-* tratamento de erros de autenticação;
-* armazenamento seguro do JWT;
-* estrutura inicial de cadastro;
-* estrutura inicial de edição de perfil;
-* organização inicial de componentes e serviços.
-
-### Banco de dados
-
-O banco PostgreSQL está hospedado no Neon e possui a tabela `usuarios` configurada para o fluxo atual.
+Antes de demonstrar, acorde a API abrindo o aplicativo cerca de 10 minutos antes, por causa do tempo de resposta inicial do plano gratuito do Render.
 
 ## Próximas etapas
 
-As próximas etapas do desenvolvimento são:
+* Ampliar o grupo de testadores e coletar feedback;
+* Corrigir os pontos apontados nos testes;
+* Migrar a API para um plano que a mantenha sempre ativa.
 
-1. Finalizar a tela de cadastro no front-end;
-2. Integrar o cadastro com `POST /cadastro`;
-3. Finalizar a tela de edição de perfil;
-4. Integrar `GET /usuario/me` e `PUT /usuario/me`;
-5. Validar o fluxo completo entre aplicativo, API e banco de dados;
-6. Iniciar a implementação das funcionalidades relacionadas às ocorrências urbanas;
-7. Definir a solução de mapas, localização e armazenamento de imagens.
+## Possibilidades futuras
+
+Ideias avaliadas para versões futuras do projeto:
+
+* Sistema de prioridade baseado em confirmações, gravidade e tempo sem solução;
+* Histórico das alterações das ocorrências;
+* Usuários da população e usuários de prefeituras;
+* Gamificação por meio de pontos ou XP;
+* Autenticação por meio do gov.br;
+* Notificações com Firebase;
+* Painel para acompanhamento de ocorrências por órgãos públicos.
 
 ## Documentação
 
@@ -340,8 +218,6 @@ frontend/README.md
 backend/README.md
 backend/db/schema.sql
 ```
-
-Cada documentação possui uma finalidade específica:
 
 * `README.md` — visão geral do projeto;
 * `API.md` — contrato da API;
